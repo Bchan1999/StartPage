@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --surface: #ffffff;
+    --surface-2: #ecebe6;
+    --text: #1d1d1b;
+    --muted: #6b6a66;
+    --border: #dcdad3;
+    --accent: #3d6df2;
+    --danger: #d23f3f;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181b;
+      --surface: #222327;
+      --surface-2: #2b2c31;
+      --text: #ececea;
+      --muted: #9a9a96;
+      --border: #34353a;
+      --accent: #7c9bff;
+      --danger: #ff6b6b;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  main {
+    width: 100%;
+    max-width: 860px;
+    padding: 12vh 24px 48px;
+  }
+
+  /* Header */
+  .clock { font-size: 56px; font-weight: 300; letter-spacing: -1px; text-align: center; font-variant-numeric: tabular-nums; }
+  .greeting { text-align: center; color: var(--muted); margin-top: 2px; }
+
+  /* Search */
+  form.search {
+    display: flex; gap: 8px; margin: 28px auto 40px; max-width: 620px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+    padding: 6px 6px 6px 18px; box-shadow: var(--shadow);
+  }
+  form.search:focus-within { border-color: var(--accent); }
+  form.search input {
+    flex: 1; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; outline: none;
+  }
+  form.search select {
+    border: 0; background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+
+  /* Links grid */
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .toolbar h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; }
+  .toolbar .actions { display: flex; gap: 6px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px;
+  }
+  .tile {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    padding: 18px 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border);
+    color: inherit; text-decoration: none; box-shadow: var(--shadow);
+    transition: transform .12s ease, border-color .12s ease;
+  }
+  .tile:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tile.dragging { opacity: .4; }
+  .tile.drop-target { border-color: var(--accent); border-style: dashed; }
+  .icon {
+    width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--surface-2); font-weight: 600; font-size: 20px; color: #fff; overflow: hidden;
+  }
+  .icon img { width: 28px; height: 28px; }
+  .label { font-size: 13px; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .edit-btn {
+    position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 8px;
+    border: 0; background: var(--surface-2); color: var(--muted); cursor: pointer; display: grid; place-items: center;
+    opacity: 0; transition: opacity .12s;
+  }
+  .tile:hover .edit-btn, .tile:focus-within .edit-btn { opacity: 1; }
+  .edit-btn:hover { color: var(--text); }
+  .add-tile {
+    border-style: dashed; background: transparent; box-shadow: none; cursor: pointer; font: inherit; color: var(--muted);
+  }
+  .add-tile .icon { background: transparent; border: 1px dashed var(--border); color: var(--muted); font-weight: 300; font-size: 26px; }
+  .empty { color: var(--muted); text-align: center; padding: 8px 0 20px; grid-column: 1 / -1; }
+
+  /* Buttons */
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px;
+    padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.danger { color: var(--danger); }
+  .btn.danger:hover { border-color: var(--danger); }
+
+  /* Dialog */
+  dialog {
+    border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text);
+    padding: 22px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h3 { margin: 0 0 16px; font-size: 17px; }
+  dialog label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+  dialog input[type=text], dialog input[type=url] {
+    width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  dialog input:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+  .row .spacer { flex: 1; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="clock" id="clock"></div>
+  <div class="greeting" id="greeting"></div>
+
+  <form class="search" id="searchForm" autocomplete="off">
+    <input id="q" type="text" placeholder="Search the web" autofocus>
+    <select id="engine" aria-label="Search engine">
+      <option value="https://www.google.com/search?q=">Google</option>
+      <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
+      <option value="https://www.bing.com/search?q=">Bing</option>
+    </select>
+  </form>
+
+  <div class="toolbar">
+    <h2>Favorites</h2>
+    <div class="actions">
+      <button class="btn" id="exportBtn" title="Download your links as a backup file">Export</button>
+      <button class="btn" id="importBtn" title="Restore links from a backup file">Import</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="hint">Hover a tile and click ✎ to edit or delete it. Drag tiles to reorder.</p>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="linkForm">
+    <h3 id="dlgTitle">Add link</h3>
+    <label for="fName">Name</label>
+    <input id="fName" type="text" required maxlength="40" placeholder="e.g. GitHub">
+    <label for="fUrl">URL</label>
+    <input id="fUrl" type="text" required placeholder="e.g. github.com">
+    <div class="row">
+      <button type="button" class="btn danger" id="deleteBtn">Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const KEY = 'firefoxHome.links';
+  const ENGINE_KEY = 'firefoxHome.engine';
+  const DEFAULTS = [
+    { name: 'YouTube', url: 'https://www.youtube.com' },
+    { name: 'GitHub', url: 'https://github.com' },
+    { name: 'Gmail', url: 'https://mail.google.com' },
+    { name: 'Reddit', url: 'https://www.reddit.com' },
+  ];
+
+  const $ = id => document.getElementById(id);
+  const grid = $('grid'), dlg = $('dlg');
+  let links = load();
+  let editing = -1;   // index being edited, -1 = adding
+  let dragFrom = -1;
+
+  function load() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY));
+      if (Array.isArray(v)) return v;
+    } catch {}
+    return DEFAULTS.slice();
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(links)); }
+
+  function normalizeUrl(u) {
+    u = u.trim();
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+    return u;
+  }
+  function hostOf(u) { try { return new URL(u).hostname; } catch { return ''; } }
+  function colorFor(s) {
+    let h = 0;
+    for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return `hsl(${h} 55% 48%)`;
+  }
+
+  function render() {
+    grid.innerHTML = '';
+    if (!links.length) {
+      const p = document.createElement('div');
+      p.className = 'empty';
+      p.textContent = 'No favorites yet. Add your first one.';
+      grid.append(p);
+    }
+    links.forEach((l, i) => {
+      const a = document.createElement('a');
+      a.className = 'tile';
+      a.href = l.url;
+      a.draggable = true;
+      a.title = l.url;
+
+      const icon = document.createElement('div');
+      icon.className = 'icon';
+      const letter = (l.name.trim()[0] || '?').toUpperCase();
+      const host = hostOf(l.url);
+      if (host) {
+        const img = new Image();
+        img.alt = '';
+        img.src = `https://${host}/favicon.ico`;
+        img.onerror = () => { icon.textContent = letter; icon.style.background = colorFor(l.name); };
+        icon.append(img);
+      } else {
+        icon.textContent = letter;
+        icon.style.background = colorFor(l.name);
+      }
+
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = l.name;
+
+      const edit = document.createElement('button');
+      edit.className = 'edit-btn';
+      edit.type = 'button';
+      edit.title = 'Edit';
+      edit.setAttribute('aria-label', `Edit ${l.name}`);
+      edit.textContent = '✎';
+      edit.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openDialog(i); });
+
+      a.addEventListener('dragstart', e => { dragFrom = i; a.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+      a.addEventListener('dragend', () => { a.classList.remove('dragging'); dragFrom = -1; });
+      a.addEventListener('dragover', e => { if (dragFrom < 0) return; e.preventDefault(); a.classList.add('drop-target'); });
+      a.addEventListener('dragleave', () => a.classList.remove('drop-target'));
+      a.addEventListener('drop', e => {
+        e.preventDefault();
+        a.classList.remove('drop-target');
+        if (dragFrom < 0 || dragFrom === i) return;
+        const [moved] = links.splice(dragFrom, 1);
+        links.splice(i, 0, moved);
+        save(); render();
+      });
+
+      a.append(icon, label, edit);
+      grid.append(a);
+    });
+
+    const add = document.createElement('button');
+    add.className = 'tile add-tile';
+    add.type = 'button';
+    add.innerHTML = '<div class="icon">+</div><div class="label">Add link</div>';
+    add.addEventListener('click', () => openDialog(-1));
+    grid.append(add);
+  }
+
+  function openDialog(i) {
+    editing = i;
+    const l = links[i];
+    $('dlgTitle').textContent = i < 0 ? 'Add link' : 'Edit link';
+    $('fName').value = l ? l.name : '';
+    $('fUrl').value = l ? l.url : '';
+    $('deleteBtn').style.display = i < 0 ? 'none' : '';
+    dlg.showModal();
+    $('fName').focus();
+  }
+
+  $('linkForm').addEventListener('submit', e => {
+    const name = $('fName').value.trim();
+    const url = normalizeUrl($('fUrl').value);
+    if (!name || !hostOf(url) && !url.startsWith('about:')) { e.preventDefault(); $('fUrl').focus(); return; }
+    if (editing < 0) links.push({ name, url });
+    else links[editing] = { name, url };
+    save(); render();
+  });
+  $('cancelBtn').addEventListener('click', () => dlg.close());
+  $('deleteBtn').addEventListener('click', () => {
+    if (editing >= 0 && confirm(`Delete "${links[editing].name}"?`)) {
+      links.splice(editing, 1);
+      save(); render(); dlg.close();
+    }
+  });
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+  // Export / import
+  $('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(links, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'homepage-links.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data) || !data.every(x => x && typeof x.name === 'string' && typeof x.url === 'string')) throw 0;
+      if (confirm(`Replace your ${links.length} links with ${data.length} from the file?`)) {
+        links = data.map(x => ({ name: x.name, url: normalizeUrl(x.url) }));
+        save(); render();
+      }
+    } catch { alert('That file is not a valid links backup.'); }
+    e.target.value = '';
+  });
+
+  // Search
+  const engine = $('engine');
+  engine.value = localStorage.getItem(ENGINE_KEY) || engine.value;
+  engine.addEventListener('change', () => { localStorage.setItem(ENGINE_KEY, engine.value); $('q').focus(); });
+  $('searchForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const q = $('q').value.trim();
+    if (q) location.href = engine.value + encodeURIComponent(q);
+  });
+
+  // Clock
+  function tick() {
+    const d = new Date();
+    $('clock').textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const h = d.getHours();
+    const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    $('greeting').textContent = `${part} · ${d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`;
+  }
+  tick(); setInterval(tick, 10000);
+
+  render();
+})();
+</script>
+</body>
+</html>
