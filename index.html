@@ -50,7 +50,7 @@
 
   /* Search */
   form.search {
-    display: flex; gap: 8px; margin: 28px auto 40px; max-width: 620px;
+    position: relative; display: flex; gap: 8px; margin: 28px auto 40px; max-width: 620px;
     background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
     padding: 6px 6px 6px 18px; box-shadow: var(--shadow);
   }
@@ -61,6 +61,16 @@
   form.search select {
     border: 0; background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer;
   }
+  .suggestions {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 10;
+    margin: 0; padding: 6px; list-style: none;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
+  }
+  .suggestions li {
+    padding: 8px 12px; border-radius: 10px; cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .suggestions li:hover, .suggestions li[aria-selected=true] { background: var(--surface-2); }
 
   /* Links grid */
   .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
@@ -132,12 +142,14 @@
   <div class="greeting" id="greeting"></div>
 
   <form class="search" id="searchForm" autocomplete="off">
-    <input id="q" type="text" placeholder="Search the web" autofocus>
+    <input id="q" type="text" placeholder="Search the web" autofocus
+      role="combobox" aria-label="Search the web" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
     <select id="engine" aria-label="Search engine">
       <option value="https://www.google.com/search?q=">Google</option>
       <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
       <option value="https://www.bing.com/search?q=">Bing</option>
     </select>
+    <ul class="suggestions" id="suggestions" role="listbox" aria-label="Search suggestions" hidden></ul>
   </form>
 
   <div class="toolbar">
@@ -328,12 +340,90 @@
   // Search
   const engine = $('engine');
   engine.value = localStorage.getItem(ENGINE_KEY) || engine.value;
-  engine.addEventListener('change', () => { localStorage.setItem(ENGINE_KEY, engine.value); $('q').focus(); });
+  engine.addEventListener('change', () => { localStorage.setItem(ENGINE_KEY, engine.value); closeSuggestions(); $('q').focus(); });
   $('searchForm').addEventListener('submit', e => {
     e.preventDefault();
     const q = $('q').value.trim();
+    closeSuggestions();
     if (q) location.href = engine.value + encodeURIComponent(q);
   });
+
+  // Search suggestions (Google only). Uses Google's unofficial suggest endpoint,
+  // loaded as a script (JSONP) because CORS blocks fetch() from this page.
+  const input = $('q'), list = $('suggestions');
+  const MAX_SUGGESTIONS = 8;
+  let typed = '';      // what the user typed, before arrowing through suggestions
+  let selected = -1;   // highlighted suggestion, -1 = none
+  let wanted = '';     // query we are waiting on; replies to anything else are stale
+  let timer = 0;
+
+  function closeSuggestions() {
+    clearTimeout(timer);
+    wanted = '';
+    selected = -1;
+    list.hidden = true;
+    list.replaceChildren();
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  }
+
+  function select(i) {
+    clearTimeout(timer); wanted = '';  // a late reply must not replace the list mid-navigation
+    selected = i;
+    [...list.children].forEach((li, n) => li.setAttribute('aria-selected', n === i));
+    input.value = i < 0 ? typed : list.children[i].textContent;
+    if (i < 0) input.removeAttribute('aria-activedescendant');
+    else input.setAttribute('aria-activedescendant', list.children[i].id);
+  }
+
+  window.onGoogleSuggestions = data => {
+    if (!wanted || data[0] !== wanted) return;
+    const types = data[4]?.['google:suggesttype'] || [];
+    const items = data[1]
+      .filter((_, i) => types[i] !== 'NAVIGATION' && types[i] !== 'CALCULATOR')
+      .slice(0, MAX_SUGGESTIONS);
+    closeSuggestions();
+    if (!items.length) return;
+    list.append(...items.map((text, i) => {
+      const li = document.createElement('li');
+      li.id = `suggestion-${i}`;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', 'false');
+      li.textContent = text;
+      li.addEventListener('click', () => { input.value = text; $('searchForm').requestSubmit(); });
+      return li;
+    }));
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  };
+
+  function requestSuggestions(q) {
+    wanted = q;
+    const s = document.createElement('script');
+    s.referrerPolicy = 'no-referrer';
+    s.src = 'https://suggestqueries.google.com/complete/search?client=chrome&ie=utf-8&oe=utf-8'
+      + `&callback=onGoogleSuggestions&q=${encodeURIComponent(q)}`;
+    s.onload = s.onerror = () => s.remove();
+    document.head.append(s);
+  }
+
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    typed = input.value;
+    selected = -1;
+    const q = typed.trim();
+    if (!q || !engine.value.startsWith('https://www.google.com/')) { closeSuggestions(); return; }
+    timer = setTimeout(() => requestSuggestions(q), 120);
+  });
+  input.addEventListener('keydown', e => {
+    if (list.hidden || e.isComposing) return;
+    const n = list.children.length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); select(selected + 1 < n ? selected + 1 : -1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); select(selected < 0 ? n - 1 : selected - 1); }
+    else if (e.key === 'Escape') { e.preventDefault(); input.value = typed; closeSuggestions(); }
+  });
+  input.addEventListener('blur', closeSuggestions);
+  list.addEventListener('mousedown', e => e.preventDefault());  // keep focus so blur doesn't eat the click
 
   // Clock
   function tick() {
